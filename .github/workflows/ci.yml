@@ -26,10 +26,10 @@ jobs:
           - '24'
           - '22'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ matrix.node }}
       - run: npm install
@@ -47,10 +47,10 @@ jobs:
         node:
           - '24'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
       - run: npm install
