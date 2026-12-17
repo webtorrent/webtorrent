@@ -11,6 +11,8 @@ on:
 concurrency: 
   group: ${{ github.ref }}
   cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
   test:
     name: Node ${{ matrix.node }} / ${{ matrix.os }}
@@ -25,6 +27,8 @@ jobs:
           - '22'
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
@@ -44,6 +48,8 @@ jobs:
           - '24'
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
