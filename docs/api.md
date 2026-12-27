@@ -687,7 +687,8 @@ Useful if you know you need the file at a later stage.
 
 ## `file.deselect()`
 
-Deselects the file's specific priority, which means it won't be downloaded unless someone creates a stream for it.
+Stops downloading the file. Pieces shared with other selected files or needed by
+active streams are still downloaded.
 
 ## `stream = file.createReadStream([opts])`
 
