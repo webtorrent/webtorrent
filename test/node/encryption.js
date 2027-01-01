@@ -79,6 +79,11 @@ test('PE/MSE: encrypted seeder=1 accepts plain downloader=0', t => {
   runTransferTest(t, 1, 0, null)
 })
 
+test('PE/MSE: plain seeder=0 accepts encrypted downloader=1 (initiator fallback)', t => {
+  t.plan(2)
+  runTransferTest(t, 0, 1, null)
+})
+
 test('PE/MSE: mixed secure: 1+2 (initiator offers both, responder RC4)', t => {
   t.plan(4)
   runTransferTest(t, 2, 1, 2)
