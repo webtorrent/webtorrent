@@ -1,62 +1,55 @@
-// var randombytes = require('randombytes')
-// var Swarm = require('../../lib/swarm')
-// var test = require('tape')
+import { once } from 'node:events'
+import { createReadStream } from 'node:fs'
+import { mock } from 'node:test'
+import MemoryChunkStore from 'memory-chunk-store'
+import test from 'tape'
+import fixtures from 'webtorrent-fixtures'
+import WebTorrent from '../../index.js'
 
-// var infoHash = 'd2474e86c95b19b8bcfdb92bc12c9d44667cfa36'
-// var peerId1 = Buffer.from('-WW0001-' + randombytes(6).toString('hex'), 'utf8').toString('hex')
-// var peerId2 = Buffer.from('-WW0001-' + randombytes(6).toString('hex'), 'utf8').toString('hex')
+const opts = {
+  dht: false,
+  tracker: false,
+  lsd: false,
+  natUpnp: false,
+  natPmp: false,
+  utp: false,
+  torrentPort: { host: '127.0.0.1', port: 0 }
+}
 
-// test('reconnect when peer disconnects', function (t) {
-//   t.plan(10)
+for (const { name, seedOutgoingConnections, finish, reconnect } of [
+  { name: 'skip reconnect when already done', seedOutgoingConnections: false, finish: 'before close', reconnect: false },
+  { name: 'skip reconnect when done during backoff', seedOutgoingConnections: false, finish: 'after close', reconnect: false },
+  { name: 'reconnect while still downloading', seedOutgoingConnections: false, reconnect: true },
+  { name: 'reconnect after completion by default', finish: 'before close', reconnect: true }
+]) {
+  test('torrent: ' + name, async t => {
+    const client = new WebTorrent({ ...opts, seedOutgoingConnections })
+    const peer = new WebTorrent(opts)
+    try {
+      const torrent = client.add(fixtures.leaves.torrent, { store: MemoryChunkStore })
+      const remote = peer.add(fixtures.leaves.torrent, { store: MemoryChunkStore })
+      await Promise.all([once(torrent, 'ready'), once(remote, 'ready')])
 
-//   var swarm1 = new Swarm(infoHash, peerId1)
-//   swarm1.listen(0, function () {
-//     var swarm2 = new Swarm(infoHash, peerId2)
+      const addr = `127.0.0.1:${peer.torrentPort}`
+      torrent.addPeer(addr)
+      await Promise.all([once(torrent, 'wire'), once(remote, 'wire')])
 
-//     var time1 = 0
-//     swarm1.on('wire', function (wire) {
-//       if (time1 === 0) {
-//         t.ok(wire, 'Peer joined via listening port')
-//         t.equal(swarm1.wires.length, 1)
+      if (finish === 'before close') await torrent.load(createReadStream(fixtures.leaves.contentPath))
+      mock.timers.enable({ apis: ['setTimeout'] })
+      await new Promise(resolve => {
+        torrent._peers.get(addr).conn.once('close', resolve)
+        remote.wires[0].destroy()
+      })
+      t.notOk(torrent._peers.has(addr), 'disconnected')
 
-//         // at some point in future, end wire
-//         setTimeout(function () {
-//           wire.destroy()
-//         }, 100)
+      if (finish === 'after close') await torrent.load(createReadStream(fixtures.leaves.contentPath))
+      t.equal(torrent.done, !!finish, 'completion state before retry')
 
-//         // ...and prevent reconnect
-//         swarm1._drain = function () {}
-//       } else if (time1 === 1) {
-//         t.ok(wire, 'Remote peer reconnected')
-//         t.equal(swarm1.wires.length, 1)
-//       } else {
-//         throw new Error('too many wire events (1)')
-//       }
-//       time1 += 1
-//     })
-
-//     var time2 = 0
-//     swarm2.on('wire', function (wire) {
-//       if (time2 === 0) {
-//         t.ok(wire, 'Joined swarm, got wire')
-//         t.equal(swarm2.wires.length, 1)
-
-//         wire.on('end', function () {
-//           t.pass('Wire ended by remote peer')
-//           t.equal(swarm1.wires.length, 0)
-//         })
-//       } else if (time2 === 1) {
-//         t.ok(wire, 'Reconnected to remote peer')
-//         t.equal(swarm2.wires.length, 1)
-
-//         swarm1.destroy()
-//         swarm2.destroy()
-//       } else {
-//         throw new Error('too many wire events (2)')
-//       }
-//       time2 += 1
-//     })
-
-//     swarm2.addPeer('127.0.0.1:' + swarm1.address().port)
-//   })
-// })
+      mock.timers.tick(1000)
+      t.equal(torrent._peers.has(addr), reconnect, 'reconnect matches policy')
+    } finally {
+      mock.timers.reset()
+      await Promise.all([client, peer].map(c => new Promise(resolve => c.destroy(resolve))))
+    }
+  })
+}
