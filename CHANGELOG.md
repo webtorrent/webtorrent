@@ -1,3 +1,10 @@
+## [3.0.22](https://github.com/webtorrent/webtorrent/compare/v3.0.21...v3.0.22) (2027-01-01)
+
+
+### Bug Fixes
+
+* **deps:** update dependency uint8-util to ^2.3.3 ([#3151](https://github.com/webtorrent/webtorrent/issues/3151)) ([8243459](https://github.com/webtorrent/webtorrent/commit/82434598ef4b312f8e5ad89a45b4e6601a6bb674))
+
 ## [3.0.21](https://github.com/webtorrent/webtorrent/compare/v3.0.20...v3.0.21) (2026-07-27)
 
 
