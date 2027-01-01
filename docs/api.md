@@ -98,7 +98,7 @@ For `downloadLimit` and `uploadLimit` the possible values can be:
 
 For `secure` the possible values can be:
   - `0`. RC4 encryption is disabled.
-  - `1`. RC4 encryption is enabled for handshake only. Has close to 0 performance impact.
+  - `1`. PE/MSE handshake, falling back to plaintext for peers that do not support encryption. Has close to 0 performance impact.
   - `2`. RC4 encryption is enabled for handshake and payload. Consider using `--openssl-legacy-provider` for a native RC4 implementation, which offers much better performance than the JS version.
 
 ## `client.add(torrentId, [opts], [function ontorrent (torrent) {}])`

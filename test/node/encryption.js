@@ -1,4 +1,5 @@
 import fs from 'fs'
+import net from 'net'
 import test from 'tape'
 import fixtures from 'webtorrent-fixtures'
 import MemoryChunkStore from 'memory-chunk-store'
@@ -79,6 +80,11 @@ test('PE/MSE: encrypted seeder=1 accepts plain downloader=0', t => {
   runTransferTest(t, 1, 0, null)
 })
 
+test('PE/MSE: plain seeder=0 accepts encrypted downloader=1 (initiator fallback)', t => {
+  t.plan(2)
+  runTransferTest(t, 0, 1, null)
+})
+
 test('PE/MSE: mixed secure: 1+2 (initiator offers both, responder RC4)', t => {
   t.plan(4)
   runTransferTest(t, 2, 1, 2)
@@ -87,4 +93,98 @@ test('PE/MSE: mixed secure: 1+2 (initiator offers both, responder RC4)', t => {
 test('PE/MSE: mixed secure: 2+1 (initiator RC4 only, responder accepts RC4)', t => {
   t.plan(4)
   runTransferTest(t, 1, 2, 2)
+})
+
+// A peer that does not support encryption closes the connection as soon as it
+// receives the PE/MSE handshake. With utp enabled a TCP dial must be retried
+// over TCP, not switched back to uTP.
+test('PE/MSE: plaintext fallback keeps the transport that failed', t => {
+  const connections = []
+  const server = net.createServer(sock => {
+    connections.push(sock)
+    sock.on('error', () => {})
+    sock.once('data', () => sock.destroy())
+  })
+
+  server.listen(0, '127.0.0.1', () => {
+    const client = createClient({ utp: true, secure: 1 })
+    const torrent = client.add(fixtures.leaves.parsedTorrent.infoHash, { store: MemoryChunkStore })
+    const addr = `127.0.0.1:${server.address().port}`
+
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      clearInterval(check)
+      for (const sock of connections) sock.destroy()
+      client.destroy(() => server.close(() => t.end()))
+    }
+
+    const timer = setTimeout(() => {
+      t.fail('no plaintext redial over the failed transport')
+      finish()
+    }, 10_000)
+
+    torrent.on('infoHash', () => {
+      // Dial over TCP, like after the uTP retries were exhausted
+      torrent._addPeer(addr, 'tcp', 'manual')
+    })
+
+    const check = setInterval(() => {
+      if (connections.length < 2) return
+      t.pass('redialled over TCP')
+      finish()
+    }, 50)
+  })
+})
+
+// Some peers accept the connection but stop answering the PE/MSE handshake
+// without closing the socket (seen with uTP), so only the handshake timeout
+// ends the attempt. The plaintext fallback must still run in that case.
+test('PE/MSE: plaintext fallback runs on handshake timeout', t => {
+  const connections = []
+  const server = net.createServer(sock => {
+    connections.push(sock)
+    sock.on('error', () => {})
+    sock.on('data', () => {}) // never answer the handshake, never close
+  })
+
+  server.listen(0, '127.0.0.1', () => {
+    const client = createClient({ utp: true, secure: 1 })
+    const torrent = client.add(fixtures.leaves.parsedTorrent.infoHash, { store: MemoryChunkStore })
+    const addr = `127.0.0.1:${server.address().port}`
+
+    let done = false
+    let timeoutSimulated = false
+    const finish = () => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      clearInterval(check)
+      for (const sock of connections) sock.destroy()
+      client.destroy(() => server.close(() => t.end()))
+    }
+
+    const timer = setTimeout(() => {
+      t.fail('no plaintext redial after the handshake timeout')
+      finish()
+    }, 10_000)
+
+    torrent.on('infoHash', () => {
+      torrent._addPeer(addr, 'tcp', 'manual')
+    })
+
+    const check = setInterval(() => {
+      const peer = torrent._peers.get(addr)
+      if (!timeoutSimulated && peer && peer.connected) {
+        timeoutSimulated = true
+        // Same call Peer#startHandshakeTimeout() makes when it fires
+        peer.destroy(new Error('handshake timeout'))
+      }
+      if (connections.length < 2) return
+      t.pass('redialled over the failed transport')
+      finish()
+    }, 50)
+  })
 })
