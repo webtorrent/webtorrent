@@ -75,6 +75,7 @@ export default class WebTorrent extends EventEmitter {
     this.listening = false
     this.torrentPort = opts.torrentPort || 0
     this.dhtPort = opts.dhtPort || 0
+    this.localAddress = opts.localAddress || null
     this.tracker = opts.tracker !== undefined ? opts.tracker : {}
     this.lsd = opts.lsd !== false
     this.utPex = opts.utPex !== false
@@ -155,7 +156,11 @@ export default class WebTorrent extends EventEmitter {
       // Ignore warning when there are > 10 torrents in the client
       this.dht.setMaxListeners(0)
 
-      this.dht.listen(this.dhtPort)
+      if (this.localAddress) {
+        this.dht.listen(this.dhtPort, this.localAddress)
+      } else {
+        this.dht.listen(this.dhtPort)
+      }
     } else {
       this.dht = false
     }
