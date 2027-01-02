@@ -72,7 +72,8 @@ If `opts` is specified, then the default options (shown below) will be overridde
   blocklist: Array|String, // List of IP's to block
   downloadLimit: Number,   // Max download speed (bytes/sec) over all torrents (default=-1)
   uploadLimit: Number,     // Max upload speed (bytes/sec) over all torrents (default=-1)
-  secure: Number           // Enable RC4 encryption (default=1). Allowed values: 0, 1, 2
+  secure: Number,          // Enable RC4 encryption (default=1). Allowed values: 0, 1, 2
+  localAddress: String     // Local IP address to bind peer TCP/uTP sockets and the DHT UDP socket (default=null). Node.js only
 }
 ```
 
@@ -90,6 +91,8 @@ For `opts.natUpnp` and `opts.natPmp`, if both are set to `true`, PMP will be att
 For `opts.natUpnp`, if set to `true`, a temporary mapping is used, if set to `permanent`, a permanent TTL will be used for UPNP if the router only supports permanent leases. NodeJS only.
 
 For `opts.seedOutgoingConnections`, if set `true`, outgoing connections will be established while seeding, otherwise, only inbound connections will be responded to.
+
+For `opts.localAddress`, pass the IP address of a local interface (for example the address of a VPN tunnel interface) to bind the TCP and uTP peer servers, outgoing TCP/uTP peer sockets, and the DHT UDP socket to that address. If it is not an IPv4 address, uTP is disabled because uTP sockets are IPv4-only, and the DHT must be disabled (`dht: false`) because its UDP socket is IPv4-only. Tracker, LSD, and HTTP web seed connections are created by dependencies and are not bound by this option.
 
 For `downloadLimit` and `uploadLimit` the possible values can be:
   - `> 0`. The client will set the throttle at that speed
